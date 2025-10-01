@@ -922,6 +922,33 @@ class DataCut(Cut, CustomFieldMixin, metaclass=ABCMeta):
             supervisions=supervisions_vp,
         )
 
+    def telephony_aug(self, factor: float, affix_id: bool = True) -> "DataCut":
+        """
+        Return a new ``DataCut`` that will lazily apply telephony augmentation.
+        """
+        # Pre-conditions
+        assert (
+            self.has_recording
+        ), "Cannot apply telephony augmentation on a DataCut without Recording."
+        if self.has_features:
+            logging.warning(
+                "Attempting to apply telephony augmentation on a DataCut that references pre-computed features. "
+                "The feature manifest will be detached, as we do not support feature-domain "
+                "telephony augmentation."
+            )
+            self.features = None
+        # Actual audio telephony augmentation.
+        recording_ta = self.recording.telephony_aug(factor=factor, affix_id=affix_id)
+        supervisions_ta = [
+            s.telephony_aug(factor=factor, affix_id=affix_id) for s in self.supervisions
+        ]
+        return fastcopy(
+            self,
+            id=f"{self.id}_ta{factor}" if affix_id else self.id,
+            recording=recording_ta,
+            supervisions=supervisions_ta,
+        )
+
     def narrowband(
         self, codec: str, restore_orig_sr: bool = True, affix_id: bool = True
     ) -> "DataCut":

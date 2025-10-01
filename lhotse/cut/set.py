@@ -1604,6 +1604,20 @@ class CutSet(Serializable, AlgorithmMixin):
         """
         return self.map(partial(_perturb_volume, factor=factor, affix_id=affix_id))
 
+    def telephony_aug(self, factor: float, affix_id: bool = True) -> "CutSet":
+        """
+        Return a new :class:`~lhotse.cut.CutSet` that contains telephony augmented cuts
+        with a fixed option for now (TODO: add more options). It requires the recording manifests to be present.
+        If the feature manifests are attached, they are dropped.
+        The supervision manifests are remaining the same.
+
+        :param factor: The resulting playback volume is ``factor`` times the original one.
+        :param affix_id: Should we modify the ID (useful if both versions of the same
+            cut are going to be present in a single manifest).
+        :return: a modified copy of the ``CutSet``.
+        """
+        return self.map(partial(_telephony_aug, factor=factor, affix_id=affix_id))
+
     def narrowband(
         self, codec: str, restore_orig_sr: bool = True, affix_id: bool = True
     ) -> "CutSet":
@@ -3529,6 +3543,8 @@ def _perturb_tempo(cut, *args, **kwargs):
 def _perturb_volume(cut, *args, **kwargs):
     return cut.perturb_volume(*args, **kwargs)
 
+def _telephony_aug(cut, *args, **kwargs):
+    return cut.telephony_aug(*args, **kwargs)
 
 def _reverb_rir(cut, *args, **kwargs):
     return cut.reverb_rir(*args, **kwargs)

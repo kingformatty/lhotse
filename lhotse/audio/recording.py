@@ -28,6 +28,7 @@ from lhotse.augmentation import (
     Speed,
     Tempo,
     Volume,
+    Telephony,
 )
 from lhotse.augmentation.compress import Codec
 from lhotse.utils import (
@@ -750,6 +751,23 @@ class Recording:
         return fastcopy(
             self,
             id=f"{self.id}_vp{factor}" if affix_id else self.id,
+            transforms=transforms,
+        )
+
+    def telephony_aug(self, factor: float, affix_id: bool = True) -> "Recording":
+        """
+        Return a new ``Recording`` that will lazily apply telephony augmentation.
+
+        :param factor: The volume scale to be applied (e.g. factor=1.1 means 1.1x louder).
+        :param affix_id: When true, we will modify the ``Recording.id`` field
+            by affixing it with "_ta{factor}".
+        :return: a modified copy of the current ``Recording``.
+        """
+        transforms = self.transforms.copy() if self.transforms is not None else []
+        transforms.append(Telephony(factor=factor))
+        return fastcopy(
+            self,
+            id=f"{self.id}_ta{factor}" if affix_id else self.id,
             transforms=transforms,
         )
 

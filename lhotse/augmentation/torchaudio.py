@@ -396,6 +396,106 @@ class Volume(AudioTransform):
         return offset, duration
 
 
+@dataclass
+class Telephony(AudioTransform):
+    """
+    Telephony augmentation effect that simulates phone call quality degradation.
+    
+    This augmentation implements a 4-step pipeline:
+    1. 16kHz PCM -> 8kHz GSM (downsample and encode to GSM)
+    2. 8kHz GSM -> 8kHz PCM (decode GSM back to PCM)
+    3. 8kHz PCM -> artificated 8kHz PCM (apply overdrive + fade effects)
+    4. 8kHz PCM -> 16kHz PCM (upsample back to original rate)
+    
+    Compatible with torchaudio 2.8+ without sox_effects dependency.
+    """
+    factor: float = 1 # dummy placeholder
+    overdrive_gain: float = 10
+    overdrive_colour: float = 10
+    fade_in_len: int = 1000
+    fade_out_len: int = 1000
+    fade_shape: str = 'quarter_sine'
+
+    def __post_init__(self):
+        check_for_torchaudio()
+        import torchaudio
+        import torchaudio.transforms as T
+        
+        # Initialize resamplers for the pipeline
+        self.downsampler = get_or_create_resampler(16000, 8000)
+        self.upsampler = get_or_create_resampler(8000, 16000)
+        # Initialize fade effect
+        self.fade = T.Fade(
+            fade_in_len=self.fade_in_len,
+            fade_out_len=self.fade_out_len,
+            fade_shape=self.fade_shape
+        )
+
+    def __call__(self, samples: np.ndarray, sampling_rate: int) -> np.ndarray:
+        """
+        Apply the complete telephony augmentation pipeline.
+        
+        Args:
+            samples: Input audio samples as numpy array
+            sampling_rate: Input sampling rate (should be 16000 Hz)
+            
+        Returns:
+            Augmented audio samples as numpy array
+        """
+        import torchaudio.functional as F
+        if sampling_rate != 16000:
+            raise ValueError(f"TelephonyAugmentation expects 16kHz input, got {sampling_rate}Hz")
+        
+        # Convert to torch tensor
+        if isinstance(samples, np.ndarray):
+            samples = torch.from_numpy(samples)
+        
+        # Step 1: 16kHz PCM -> 8kHz GSM
+        # Downsample to 8kHz first
+        samples_8k = self.downsampler(samples)
+        
+        # Apply GSM codec (encode then decode)
+        try:
+            # Use torchaudio's apply_codec for GSM encoding/decoding
+            # Note: This may require torchaudio with GSM support
+            gsm_encoded = F.apply_codec(samples_8k, sample_rate=8000, format="gsm")
+            samples_8k_pcm = F.apply_codec(gsm_encoded, sample_rate=8000, format="wav")
+        except Exception as e:
+            # Fallback: if GSM codec is not available, skip GSM step
+            warnings.warn(f"GSM codec not available, skipping GSM encoding/decoding: {e}")
+            samples_8k_pcm = samples_8k
+        
+        # Step 2: 8kHz GSM -> 8kHz PCM (already done above)
+        
+        # Step 3: 8kHz PCM -> artificated 8kHz PCM (overdrive + fade)
+        # Apply overdrive effect
+        samples_overdriven = F.overdrive(
+            samples_8k_pcm, 
+            gain=self.overdrive_gain, 
+            colour=self.overdrive_colour
+        )
+        
+        # Apply fade effect
+        samples_faded = self.fade(samples_overdriven)
+        
+        # Step 4: 8kHz PCM -> 16kHz PCM
+        samples_16k = self.upsampler(samples_faded)
+        
+        return samples_16k.numpy()
+
+    def reverse_timestamps(
+        self,
+        offset: Seconds,
+        duration: Optional[Seconds],
+        sampling_rate: Optional[int],
+    ) -> Tuple[Seconds, Optional[Seconds]]:
+        """
+        This method returns the original offset and duration as the telephony augmentation
+        doesn't change these audio properties (same input/output sample rate).
+        """
+        return offset, duration
+
+
 def check_torchaudio_version():
     import torchaudio
     from packaging.version import parse as _version

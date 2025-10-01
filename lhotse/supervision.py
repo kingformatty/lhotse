@@ -331,6 +331,26 @@ class SupervisionSegment(CustomFieldMixin):
             else self.recording_id,
         )
 
+    def telephony_aug(
+        self, factor: float, affix_id: bool = True
+    ) -> "SupervisionSegment":
+        """
+        Return a ``SupervisionSegment`` with modified ids.
+
+        :param factor: dummy placeholder.
+        :param affix_id: When true, we will modify the ``id`` and ``recording_id`` fields
+            by affixing it with "_ta{factor}".
+        :return: a modified copy of the current ``SupervisionSegment``.
+        """
+
+        return fastcopy(
+            self,
+            id=f"{self.id}_ta{factor}" if affix_id else self.id,
+            recording_id=f"{self.recording_id}_ta{factor}"
+            if affix_id
+            else self.recording_id,
+        )
+
     def narrowband(self, codec: str, affix_id: bool = True) -> "SupervisionSegment":
         """
         Return a ``SupervisionSegment`` with modified ids.

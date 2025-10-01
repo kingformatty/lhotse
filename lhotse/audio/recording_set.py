@@ -315,6 +315,13 @@ class RecordingSet(Serializable, AlgorithmMixin):
             r.perturb_volume(factor=factor, affix_id=affix_id) for r in self
         )
 
+    def telephony_aug(self, factor: float, affix_id: bool = True) -> "RecordingSet":
+        """
+        Return a new ``RecordingSet`` that will lazily apply telephony augmentation.
+        """
+        return RecordingSet.from_recordings(
+            r.telephony_aug(factor=factor, affix_id=affix_id) for r in self
+        )
     def reverb_rir(
         self,
         rir_recordings: Optional["RecordingSet"] = None,
