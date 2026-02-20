@@ -430,6 +430,8 @@ class Telephony(AudioTransform):
             fade_out_len=self.fade_out_len,
             fade_shape=self.fade_shape
         )
+        # Initialize volume effect
+        # self.volume = T.Vol(gain = -13, gain_type = 'db')
 
     def __call__(self, samples: np.ndarray, sampling_rate: int) -> np.ndarray:
         """
@@ -478,8 +480,17 @@ class Telephony(AudioTransform):
         # Apply fade effect
         samples_faded = self.fade(samples_overdriven)
         
+        # Apply lowpass filtering
+        cutoff_freq = [1600, 1900, 2100, 2300, 2500]
+        samples_lowpass = F.lowpass_biquad(samples_faded, sample_rate = 8000, cutoff_freq = cutoff_freq[np.random.randint(0, len(cutoff_freq))])
+
         # Step 4: 8kHz PCM -> 16kHz PCM
-        samples_16k = self.upsampler(samples_faded)
+        samples_16k = self.upsampler(samples_lowpass)
+
+        # Step 5: Apply volume effect
+        # samples_16k_vol_adjusted = self.volume(samples_16k)
+
+        # import ipdb; ipdb.set_trace()
         
         return samples_16k.numpy()
 
